@@ -41,7 +41,7 @@ mechs = st.sidebar.multiselect("Mechanic", sorted(df["mechanic"].unique()), defa
 insts = st.sidebar.multiselect("Instalments", sorted(df["instalments"].unique()), default=sorted(df["instalments"].unique()))
 
 st.sidebar.header("Flag thresholds")
-min_uplift = st.sidebar.number_input("Weak uplift: units vs baseline below (%)", value=10)
+min_uplift = st.sidebar.number_input("Weak uplift: units vs baseline below (%)", value=30)
 min_margin = st.sidebar.number_input("Thin margin: gross margin below (% of revenue)", value=12)
 
 f = df[
@@ -231,7 +231,7 @@ with tab5:
 **Flags**
 - *Financing > extra margin*: instalments > 0 and financing cost > extra margin
 - *Negative extra margin*: extra margin < 0
-- *Weak uplift*: units vs baseline below the threshold in the sidebar (default 10%)
+- *Weak uplift*: units vs baseline below the threshold in the sidebar (default 30%)
 - *Thin margin*: gross margin below the threshold in the sidebar (default 12% of revenue)
 
 **Data:** dummy campaigns, Nov 2024 – Oct 2026; policy rates from tcmb.gov.tr.
