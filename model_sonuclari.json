@@ -1,0 +1,330 @@
+{
+  "test": {
+    "train_months": "2024-11 to 2026-06",
+    "n_train": 341,
+    "test_months": "2026-07 to 2026-10",
+    "n_test": 74,
+    "rows": [
+      {
+        "Measure": "Units: mean absolute % error",
+        "Baseline": 44.52594120181229,
+        "Model": 15.84345126812866,
+        "unit": "%"
+      },
+      {
+        "Measure": "Extra margin: mean absolute error (TRY M)",
+        "Baseline": 3.4463512004260752,
+        "Model": 2.476821977289617,
+        "unit": "M"
+      },
+      {
+        "Measure": "Flag 'financing > extra margin': % correct (instalment campaigns)",
+        "Baseline": 74.07407407407408,
+        "Model": 74.07407407407408,
+        "unit": "%"
+      }
+    ]
+  },
+  "drivers": [
+    {
+      "Feature": "instalments",
+      "Extra margin model": 83.54525501573299,
+      "Units model": 4.888523735440285
+    },
+    {
+      "Feature": "channel",
+      "Extra margin model": 22.472134626842497,
+      "Units model": 28.05457459379316
+    },
+    {
+      "Feature": "discount_pct",
+      "Extra margin model": 19.01348808158547,
+      "Units model": 1.8203925909272227
+    },
+    {
+      "Feature": "brand",
+      "Extra margin model": 18.56680906701168,
+      "Units model": 25.447804729278197
+    },
+    {
+      "Feature": "tradein",
+      "Extra margin model": 12.053128781381007,
+      "Units model": 0.2540707283562396
+    },
+    {
+      "Feature": "category",
+      "Extra margin model": 9.414449960342365,
+      "Units model": 19.53061002480964
+    },
+    {
+      "Feature": "bundle",
+      "Extra margin model": 7.453998726217613,
+      "Units model": -0.6344327562901338
+    },
+    {
+      "Feature": "policy_rate",
+      "Extra margin model": 0.0,
+      "Units model": 0.0
+    },
+    {
+      "Feature": "cal_month",
+      "Extra margin model": -2.40935482588622,
+      "Units model": 4.725145571996846
+    }
+  ],
+  "errors_by": {
+    "category": [
+      {
+        "category": "Air conditioner",
+        "campaigns": 11,
+        "margin_error_TRY_M": 4.58,
+        "units_error_pct": 41.69
+      },
+      {
+        "category": "Dishwasher",
+        "campaigns": 13,
+        "margin_error_TRY_M": 1.76,
+        "units_error_pct": 8.49
+      },
+      {
+        "category": "Oven",
+        "campaigns": 18,
+        "margin_error_TRY_M": 1.53,
+        "units_error_pct": 9.79
+      },
+      {
+        "category": "Refrigerator",
+        "campaigns": 15,
+        "margin_error_TRY_M": 2.93,
+        "units_error_pct": 13.38
+      },
+      {
+        "category": "TV",
+        "campaigns": 6,
+        "margin_error_TRY_M": 2.57,
+        "units_error_pct": 16.36
+      },
+      {
+        "category": "Washing machine",
+        "campaigns": 11,
+        "margin_error_TRY_M": 2.1,
+        "units_error_pct": 11.66
+      }
+    ],
+    "mechanic": [
+      {
+        "mechanic": "Bundle",
+        "campaigns": 10,
+        "margin_error_TRY_M": 3.96,
+        "units_error_pct": 28.21
+      },
+      {
+        "mechanic": "Discount",
+        "campaigns": 23,
+        "margin_error_TRY_M": 2.27,
+        "units_error_pct": 13.67
+      },
+      {
+        "mechanic": "Instalment",
+        "campaigns": 32,
+        "margin_error_TRY_M": 2.23,
+        "units_error_pct": 12.48
+      },
+      {
+        "mechanic": "Trade-in",
+        "campaigns": 9,
+        "margin_error_TRY_M": 2.23,
+        "units_error_pct": 19.61
+      }
+    ],
+    "channel": [
+      {
+        "channel": "Dealer",
+        "campaigns": 42,
+        "margin_error_TRY_M": 2.76,
+        "units_error_pct": 18.76
+      },
+      {
+        "channel": "Online",
+        "campaigns": 10,
+        "margin_error_TRY_M": 2.38,
+        "units_error_pct": 9.93
+      },
+      {
+        "channel": "Retail chain",
+        "campaigns": 22,
+        "margin_error_TRY_M": 1.99,
+        "units_error_pct": 12.97
+      }
+    ]
+  },
+  "worst": [
+    {
+      "campaign_id": "C0383",
+      "campaign_name": "Ar\u00e7elik Air conditioner \u2013 Buy & get a gift",
+      "month": "2026-09",
+      "extra_margin": -8342270,
+      "pred_extra_margin": -19862007.0,
+      "abs_err": 12.0
+    },
+    {
+      "campaign_id": "C0378",
+      "campaign_name": "Beko Air conditioner \u2013 Trade in your old one",
+      "month": "2026-09",
+      "extra_margin": -3851060,
+      "pred_extra_margin": -12678859.0,
+      "abs_err": 9.0
+    },
+    {
+      "campaign_id": "C0391",
+      "campaign_name": "Ar\u00e7elik Washing machine \u2013 12 interest-free instalments",
+      "month": "2026-09",
+      "extra_margin": 27993680,
+      "pred_extra_margin": 19420810.0,
+      "abs_err": 9.0
+    },
+    {
+      "campaign_id": "C0351",
+      "campaign_name": "Ar\u00e7elik Refrigerator \u2013 10% off",
+      "month": "2026-07",
+      "extra_margin": -2837840,
+      "pred_extra_margin": -9707210.0,
+      "abs_err": 7.0
+    },
+    {
+      "campaign_id": "C0380",
+      "campaign_name": "Grundig Air conditioner \u2013 15% off",
+      "month": "2026-09",
+      "extra_margin": -1248080,
+      "pred_extra_margin": -6828214.0,
+      "abs_err": 6.0
+    },
+    {
+      "campaign_id": "C0362",
+      "campaign_name": "Beko Air conditioner \u2013 10% off",
+      "month": "2026-08",
+      "extra_margin": -7263930,
+      "pred_extra_margin": -2295655.0,
+      "abs_err": 5.0
+    },
+    {
+      "campaign_id": "C0370",
+      "campaign_name": "Ar\u00e7elik Air conditioner \u2013 Buy & get a gift",
+      "month": "2026-08",
+      "extra_margin": -10102220,
+      "pred_extra_margin": -5253959.0,
+      "abs_err": 5.0
+    },
+    {
+      "campaign_id": "C0392",
+      "campaign_name": "Grundig Refrigerator \u2013 Buy & get a gift",
+      "month": "2026-09",
+      "extra_margin": -4436440,
+      "pred_extra_margin": -9254419.0,
+      "abs_err": 5.0
+    },
+    {
+      "campaign_id": "C0404",
+      "campaign_name": "Beko Air conditioner \u2013 Buy & get a gift",
+      "month": "2026-10",
+      "extra_margin": -2297600,
+      "pred_extra_margin": -6842113.0,
+      "abs_err": 5.0
+    },
+    {
+      "campaign_id": "C0366",
+      "campaign_name": "Ar\u00e7elik TV \u2013 9 interest-free instalments",
+      "month": "2026-08",
+      "extra_margin": 9636690,
+      "pred_extra_margin": 13836415.0,
+      "abs_err": 4.0
+    }
+  ],
+  "k_choice": [
+    {
+      "k": 2,
+      "inertia": 1336.726983770505,
+      "silhouette": 0.4132674916842249
+    },
+    {
+      "k": 3,
+      "inertia": 982.6876770072661,
+      "silhouette": 0.41264503261828056
+    },
+    {
+      "k": 4,
+      "inertia": 738.9564366952721,
+      "silhouette": 0.37595039109105927
+    },
+    {
+      "k": 5,
+      "inertia": 623.3656596262748,
+      "silhouette": 0.35632685614973164
+    },
+    {
+      "k": 6,
+      "inertia": 526.4323661587673,
+      "silhouette": 0.34183690628031205
+    },
+    {
+      "k": 7,
+      "inertia": 465.6357017386463,
+      "silhouette": 0.34324063806747185
+    },
+    {
+      "k": 8,
+      "inertia": 417.27007632385505,
+      "silhouette": 0.3432880723671329
+    }
+  ],
+  "segments": [
+    {
+      "segment_name": "Short instalments, light discount",
+      "campaigns": 102,
+      "revenue_TRY_M": 10730.2,
+      "net_extra_margin_TRY_M": 55.0,
+      "avg_discount_pct": 2.8,
+      "avg_instalments": 5.6,
+      "avg_promo_pct": 0.0,
+      "avg_uplift_pct": 36.6,
+      "avg_net_margin_pct": 0.3,
+      "action": "Make this the default campaign template and give it more of the budget."
+    },
+    {
+      "segment_name": "Long instalments",
+      "campaigns": 87,
+      "revenue_TRY_M": 8815.4,
+      "net_extra_margin_TRY_M": -44.9,
+      "avg_discount_pct": 2.6,
+      "avg_instalments": 10.9,
+      "avg_promo_pct": 0.0,
+      "avg_uplift_pct": 66.0,
+      "avg_net_margin_pct": -0.6,
+      "action": "Run 9-12 instalments only when the what-if shows a positive margin after financing, or ask the bank to carry more of the cost."
+    },
+    {
+      "segment_name": "Deep discount",
+      "campaigns": 89,
+      "revenue_TRY_M": 7208.3,
+      "net_extra_margin_TRY_M": -363.7,
+      "avg_discount_pct": 12.6,
+      "avg_instalments": 1.8,
+      "avg_promo_pct": 0.0,
+      "avg_uplift_pct": 52.3,
+      "avg_net_margin_pct": -5.4,
+      "action": "Cap discounts at about 8% and offer 3-6 interest-free instalments instead."
+    },
+    {
+      "segment_name": "Gift & trade-in",
+      "campaigns": 137,
+      "revenue_TRY_M": 13414.7,
+      "net_extra_margin_TRY_M": -872.4,
+      "avg_discount_pct": 6.3,
+      "avg_instalments": 2.2,
+      "avg_promo_pct": 7.1,
+      "avg_uplift_pct": 49.1,
+      "avg_net_margin_pct": -6.4,
+      "action": "Cap the trade-in bonus and gift cost (e.g. max 5% of price); use only to clear stock or win switchers."
+    }
+  ]
+}

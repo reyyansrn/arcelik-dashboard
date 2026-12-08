@@ -1,10 +1,15 @@
 # app.py
 # Dashboard'un kendisi. Çalıştırmak için terminale:  streamlit run app.py
 
+import json
+
+import numpy as np
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
+
+from model_egit import FEATURES, add_result_columns, fit_models, predict
 
 st.set_page_config(page_title="Türkiye Campaign & Instalment Optimiser", layout="wide")
 
@@ -20,13 +25,24 @@ COLORS = {
 # ---------------------------------------------------------------
 @st.cache_data
 def load_data():
-    df = pd.read_csv("kampanyalar.csv")
-    df["uplift_pct"] = (df["units"] / df["baseline_units"] - 1) * 100
-    df["margin_pct"] = df["gross_margin"] / df["revenue"] * 100
-    return df
+    # Faz 2: model_egit.py'nin yazdığı dosya (tahminler + segmentler eklenmiş hali)
+    return add_result_columns(pd.read_csv("kampanyalar_ml.csv"))
+
+
+@st.cache_data
+def load_results():
+    with open("model_sonuclari.json") as fh:
+        return json.load(fh)
+
+
+@st.cache_resource
+def final_models(data):
+    # What-if kutusu için: test değerlendirmesinden SONRA, tüm veriyle eğitilen son model
+    return fit_models(data)
 
 
 df = load_data()
+res = load_results()
 
 # ---------------------------------------------------------------
 # 2) Kenar çubuğu: filtreler ve uyarı eşikleri
@@ -69,6 +85,7 @@ def flag_text(r):
     if r["flag_negative"]: t.append("Negative extra margin")
     if r["flag_uplift"]: t.append("Weak uplift")
     if r["flag_margin"]: t.append("Thin margin")
+    if r["flag_pred"]: t.append("Model: loss after financing")
     return ", ".join(t)
 
 
@@ -82,8 +99,9 @@ def tl(x):  # 12345678 -> "₺12.3M"
 st.title("Türkiye campaign & instalment optimiser")
 st.caption(f"{len(f)} campaigns · {start_m} to {end_m} · dummy data, TCMB policy rates")
 
-tab1, tab2, tab3, tab4, tab5 = st.tabs(
-    ["1 · Overview", "2 · Instalments", "3 · Financing vs margin", "4 · Campaign list", "5 · Data & method"])
+tab1, tab2, tab3, tab4, tab6, tab7, tab8, tab5 = st.tabs(
+    ["1 · Overview", "2 · Instalments", "3 · Financing vs margin", "4 · Campaign list",
+     "5 · What-if", "6 · Segments", "7 · Model", "8 · Data & method"])
 
 # ---------------------------------------------------------------
 # SAYFA 1: Genel bakış
@@ -98,8 +116,9 @@ with tab1:
     c4.metric("Gross margin %", f"{f['gross_margin'].sum() / f['revenue'].sum() * 100:.1f}%")
     c5.metric("Net extra margin", tl(f["net_extra_margin"].sum()),
               help="Extra margin minus financing cost, summed")
-    c6.metric("Financing > extra margin", f"{f['flag_financing'].sum()}",
-              help="Number of campaigns where financing cost exceeded extra margin")
+    c6.metric("Financing > extra margin", f"{f['flag_financing'].sum()} · model {f['flag_pred'].sum()}",
+              help="Campaigns where financing cost exceeded extra margin: phase 1 rule (actual results) · "
+                   "model prediction made before the campaign")
 
     monthly = f.groupby("month")[["extra_margin", "financing_cost"]].sum().reset_index()
     monthly = monthly.rename(columns={"extra_margin": "Extra margin", "financing_cost": "Financing cost"})
@@ -174,6 +193,16 @@ with tab3:
         fig.update_traces(marker_color="#d03b3b")
         st.plotly_chart(fig, width="stretch")
 
+        st.subheader("Rule vs model: would the model have warned us before launch?")
+        st.caption("Rule = phase 1 flag from actual results. Model = predicted margin after financing, made only from "
+                   "campaigns before that month. Blank = first 6 months, not enough history to predict.")
+        rank = inst_f.sort_values("gap", ascending=False)[
+            ["campaign_id", "campaign_name", "month", "instalments", "gap", "flag_financing",
+             "pred_net", "flag_pred"]].rename(columns={
+                "gap": "Actual financing − extra margin", "flag_financing": "Rule flag",
+                "pred_net": "Predicted margin after financing", "flag_pred": "Model flag"})
+        st.dataframe(rank, width="stretch", hide_index=True)
+
 # ---------------------------------------------------------------
 # SAYFA 4: Kampanya listesi + tıklayınca detay
 # ---------------------------------------------------------------
@@ -183,7 +212,7 @@ with tab4:
     q = st.text_input("Search (ID, name, brand, category…)")
     cols = ["campaign_id", "campaign_name", "month", "brand", "category", "channel", "mechanic",
             "discount_pct", "instalments", "units", "revenue", "extra_margin", "financing_cost",
-            "net_extra_margin", "flags"]
+            "net_extra_margin", "pred_units", "pred_net", "segment_name", "flags"]
     table = f[cols]
     if q:
         mask = table.astype(str).apply(lambda col: col.str.contains(q, case=False)).any(axis=1)
@@ -204,6 +233,13 @@ with tab4:
         d3.metric("Gross margin %", f"{r['margin_pct']:.1f}%")
         d4.metric("Policy rate at start", f"{r['policy_rate']:.1f}%")
         st.write(f"**Flags:** {r['flags'] or 'none'}")
+        st.write(f"**Segment:** {r['segment_name']}")
+        if pd.notna(r["pred_units"]):
+            p1, p2 = st.columns(2)
+            p1.metric("Predicted units (before launch)", f"{r['pred_units']:,.0f}", f"actual {r['units']:,}",
+                      delta_color="off")
+            p2.metric("Predicted margin after financing", tl(r["pred_net"]), f"actual {tl(r['net_extra_margin'])}",
+                      delta_color="off")
         fig = go.Figure(go.Waterfall(
             x=["Baseline margin", "Extra margin", "Financing cost", "Campaign margin after financing"],
             measure=["absolute", "relative", "relative", "total"],
@@ -213,7 +249,146 @@ with tab4:
         st.plotly_chart(fig, width="stretch")
 
 # ---------------------------------------------------------------
-# SAYFA 5: Veri ve yöntem
+# SAYFA 5: What-if (ya şöyle yapsaydık?)
+# ---------------------------------------------------------------
+with tab6:
+    st.info("**How to read this:** describe a campaign you are planning; the model predicts its units and "
+            "extra margin, and the chart shows the margin left after financing for each instalment count.")
+    units_model, margin_model = final_models(df)
+    w1, w2, w3 = st.columns(3)
+    w_cat = w1.selectbox("Category", sorted(df["category"].unique()))
+    w_brand = w1.selectbox("Brand", sorted(df["brand"].unique()))
+    w_chan = w1.selectbox("Channel", sorted(df["channel"].unique()))
+    w_mech = w2.selectbox("Extra mechanic", ["None", "Trade-in", "Bundle"])
+    w_disc = w2.slider("Discount (%)", 0, 15, 3)
+    w_month = w2.selectbox("Calendar month", list(range(1, 13)), index=11)
+    w_rate = w3.slider("TCMB policy rate (%)", 30.0, 50.0, 37.0, 0.5)
+    last = df[(df["category"] == w_cat) & (df["brand"] == w_brand)]
+    w_price = w3.number_input("List price (TRY)", value=int(last.loc[last["month"] == last["month"].max(),
+                                                                    "list_price"].mean()), step=500)
+    w_inst = w3.select_slider("Instalments", options=[0, 3, 6, 9, 12], value=6)
+
+    def scenario(n):
+        return dict(discount_pct=w_disc, instalments=n, tradein=int(w_mech == "Trade-in"),
+                    bundle=int(w_mech == "Bundle"), policy_rate=w_rate, cal_month=w_month,
+                    category=w_cat, brand=w_brand, channel=w_chan, list_price=w_price)
+
+    grid = pd.DataFrame([scenario(n) for n in [0, 3, 6, 9, 12]])
+    pu, pm, pf, pn = predict(units_model, margin_model, grid)
+    grid = grid.assign(pred_units=pu, pred_extra_margin=pm, pred_financing=pf, pred_net=pn)
+    now = grid[grid["instalments"] == w_inst].iloc[0]
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("Predicted units", f"{now['pred_units']:,.0f}")
+    m2.metric("Predicted extra margin", tl(now["pred_extra_margin"]))
+    m3.metric("Expected financing cost", tl(now["pred_financing"]))
+    m4.metric("Margin after financing", tl(now["pred_net"]))
+    if w_inst > 0 and now["pred_net"] < 0:
+        st.error("⚠ Flag: predicted financing cost is higher than the extra margin. Try fewer instalments.")
+    best = grid.loc[grid["pred_net"].idxmax()]
+    st.write(f"**Best instalment count for this campaign:** {int(best['instalments'])} "
+             f"(margin after financing {tl(best['pred_net'])}).")
+    long = grid.melt("instalments", ["pred_extra_margin", "pred_financing", "pred_net"], "Measure", "TRY")
+    long["Measure"] = long["Measure"].map({"pred_extra_margin": "Predicted extra margin",
+                                           "pred_financing": "Expected financing cost",
+                                           "pred_net": "Margin after financing"})
+    fig = px.line(long, x="instalments", y="TRY", color="Measure", markers=True,
+                  color_discrete_map={"Predicted extra margin": "#2a78d6", "Expected financing cost": "#eb6834",
+                                      "Margin after financing": "#0b0b0b"},
+                  title="Predicted margin by instalment count (TRY)")
+    fig.add_hline(y=0, line_color="#c3c2b7")
+    fig.update_xaxes(tickvals=[0, 3, 6, 9, 12])
+    st.plotly_chart(fig, width="stretch")
+
+# ---------------------------------------------------------------
+# SAYFA 6: Segmentler (denetimsiz model)
+# ---------------------------------------------------------------
+with tab7:
+    st.info("**How to read this:** K-means grouped all past campaigns by their mechanics and results into four types. "
+            "Value = net extra margin (after financing) summed over the segment.")
+    seg = pd.DataFrame(res["segments"])
+    cols = st.columns(len(seg))
+    for c, (_, r) in zip(cols, seg.iterrows()):
+        c.markdown(f"#### {r['segment_name']}")
+        c.metric("Campaigns", int(r["campaigns"]))
+        c.metric("Value (net extra margin)", f"₺{r['net_extra_margin_TRY_M']:,.0f}M")
+        c.caption(f"Avg discount {r['avg_discount_pct']}% · {r['avg_instalments']} instalments · "
+                  f"gift/trade-in cost {r['avg_promo_pct']}% of revenue · uplift {r['avg_uplift_pct']}%")
+        c.success(f"**Action:** {r['action']}")
+    fig = px.scatter(df, x="instalments", y="net_margin_pct", color="segment_name",
+                     hover_data=["campaign_id", "campaign_name", "discount_pct"],
+                     title="Each campaign: instalments vs margin after financing (% of revenue)",
+                     labels={"net_margin_pct": "Margin after financing (% of revenue)", "segment_name": "Segment"},
+                     color_discrete_sequence=["#2a78d6", "#eb6834", "#1baf7a", "#6250d6"])
+    fig.add_hline(y=0, line_color="#c3c2b7")
+    st.plotly_chart(fig, width="stretch")
+
+# ---------------------------------------------------------------
+# SAYFA 7: Model sayfası
+# ---------------------------------------------------------------
+with tab8:
+    t = res["test"]
+    st.info(f"**How to read this:** the model was trained on {t['n_train']} campaigns ({t['train_months']}) and "
+            f"tested once on the {t['n_test']} most recent campaigns ({t['test_months']}), which it never saw. "
+            "Lower error is better; higher % correct is better.")
+    st.subheader("Model vs simple baseline on held-out data")
+    st.caption("Baseline = average of past campaigns with the same category, mechanic and instalment count.")
+    st.dataframe(pd.DataFrame(t["rows"]).drop(columns="unit").round(1), width="stretch", hide_index=True)
+
+    st.subheader("Main drivers")
+    st.caption("How much worse the model gets on test data when one column is shuffled (permutation importance). "
+               "The policy rate shows 0 here only because it was 37% in every test month.")
+    drv = pd.DataFrame(res["drivers"]).melt("Feature", var_name="Model", value_name="Importance")
+    drv["Importance"] = drv.groupby("Model")["Importance"].transform(lambda x: x.clip(lower=0) / x.clip(lower=0).sum() * 100)
+    fig = px.bar(drv, x="Importance", y="Feature", color="Model", barmode="group", orientation="h",
+                 labels={"Importance": "Share of importance (%)", "Feature": ""},
+                 color_discrete_sequence=["#2a78d6", "#eb6834"])
+    fig.update_yaxes(categoryorder="total ascending")
+    st.plotly_chart(fig, width="stretch")
+
+    st.subheader("Did the model find the relationships built into the data?")
+    st.caption("Average predicted units for every past campaign, re-scored with each instalment count at a 37% "
+               "and a 50% policy rate. Built into the data: instalments raise sales, more so when rates are high, "
+               "and high rates lower demand.")
+    um, mm = final_models(df)
+    rows = []
+    sample = df[FEATURES + ["list_price"]].copy()
+    base_units = {}
+    for rate in [37.0, 50.0]:
+        for n in [0, 3, 6, 9, 12]:
+            x = sample.assign(instalments=n, policy_rate=rate)
+            u = np.exp(um.predict(x[FEATURES])).mean()
+            base_units.setdefault(rate, u)
+            rows.append({"Policy rate": f"{rate:.0f}%", "Instalments": n, "Avg predicted units": u})
+    fig = px.line(pd.DataFrame(rows), x="Instalments", y="Avg predicted units", color="Policy rate", markers=True,
+                  color_discrete_sequence=["#2a78d6", "#eb6834"])
+    fig.update_xaxes(tickvals=[0, 3, 6, 9, 12])
+    st.plotly_chart(fig, width="stretch")
+    pdp = pd.DataFrame(rows).set_index(["Policy rate", "Instalments"])["Avg predicted units"]
+    lift37, lift50 = pdp["37%", 12] / pdp["37%", 0] - 1, pdp["50%", 12] / pdp["50%", 0] - 1
+    st.write(f"12 instalments lift predicted units by **{lift37:.0%}** over cash at a 37% rate and by "
+             f"**{lift50:.0%}** at 50%, and the 50% line sits lower overall. The model found all three relationships, "
+             "but it under-states how much more instalments help when rates are high.")
+
+    st.subheader("Where it gets things wrong (test data)")
+    e1, e2 = st.columns(2)
+    e1.dataframe(pd.DataFrame(res["errors_by"]["mechanic"]), hide_index=True, width="stretch")
+    e2.dataframe(pd.DataFrame(res["errors_by"]["category"]), hide_index=True, width="stretch")
+    st.caption("Biggest misses on extra margin (TRY):")
+    st.dataframe(pd.DataFrame(res["worst"]), hide_index=True, width="stretch")
+
+    st.subheader("How many segments? Elbow and silhouette")
+    k = pd.DataFrame(res["k_choice"])
+    k1, k2 = st.columns(2)
+    k1.plotly_chart(px.line(k, x="k", y="inertia", markers=True, title="Elbow: inertia by k")
+                    .update_traces(line_color="#2a78d6"), width="stretch")
+    k2.plotly_chart(px.line(k, x="k", y="silhouette", markers=True, title="Silhouette by k (higher = cleaner)")
+                    .update_traces(line_color="#2a78d6"), width="stretch")
+    st.caption("k = 4: the elbow bends at 4, silhouette is still high (0.38), and each of the 4 groups needs a "
+               "different action. k = 3 scores slightly higher but puts long (9–12) and short instalment campaigns "
+               "in one group, although only the short ones make money after financing.")
+
+# ---------------------------------------------------------------
+# SAYFA 8: Veri ve yöntem
 # ---------------------------------------------------------------
 with tab5:
     st.info("**How to read this:** this page says how every number on the other pages is computed.")
@@ -233,6 +408,8 @@ with tab5:
 - *Negative extra margin*: extra margin < 0
 - *Weak uplift*: units vs baseline below the threshold in the sidebar (default 30%)
 - *Thin margin*: gross margin below the threshold in the sidebar (default 12% of revenue)
+- *Model: loss after financing*: instalments > 0 and predicted margin after financing < 0 (break-even: acting on a
+  campaign that would lose money saves that loss; flagging one that would earn costs that margin)
 
 **Data:** dummy campaigns, Nov 2024 – Oct 2026; policy rates from tcmb.gov.tr.
 """)

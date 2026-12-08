@@ -37,7 +37,7 @@ MONTHLY_INFLATION = 0.023  # fiyatlar her ay ~%2,3 artıyor
 rows = []
 cid = 0
 for m_idx, month in enumerate(months):
-    n_campaigns = rng.integers(8, 13)  # her ay 8-12 kampanya
+    n_campaigns = rng.integers(14, 21)  # her ay 14-20 kampanya
     for _ in range(n_campaigns):
         cid += 1
         cat = rng.choice(list(categories))
@@ -71,8 +71,16 @@ for m_idx, month in enumerate(months):
         if cal_month == 11:
             season *= 1.3
 
-        baseline_units = int(base_units * units_k * channels[channel] * season * rng.uniform(0.8, 1.2))
-        lift = 3.5 * discount + 0.06 * inst + (0.18 if mechanic == "Trade-in" else 0) \
+        p_rate = policy_rate[month]
+
+        # GERÇEK İLİŞKİLER (model bunları bulmalı):
+        # (a) faiz yüksekken talep düşer: politika faizi %37'nin her 1 puan üstü baz talebi %1 azaltır
+        rate_factor = 1 - 0.01 * (p_rate - 37)
+        baseline_units = int(base_units * units_k * channels[channel] * season * rate_factor * rng.uniform(0.85, 1.15))
+        # (b) indirim satışı artırır (her 1 puan indirim ~%3,5 artış)
+        # (c) taksit satışı artırır ve faiz yüksekken daha çok işe yarar (vade farksız taksit daha değerli)
+        # (d) takas (trade-in) +%18, hediye paketi (bundle) +%12
+        lift = 3.5 * discount + 0.05 * inst * (p_rate / 40) + (0.18 if mechanic == "Trade-in" else 0) \
             + (0.12 if mechanic == "Bundle" else 0) + rng.normal(0, 0.05)
         lift = max(lift, -0.05)
         units = int(baseline_units * (1 + lift))
@@ -83,7 +91,6 @@ for m_idx, month in enumerate(months):
         baseline_margin = baseline_units * (list_price - unit_cost)
         extra_margin = gross_margin - baseline_margin
 
-        p_rate = policy_rate[month]
         fin_rate = p_rate + BANK_SPREAD
         financed_share = 0.0 if inst == 0 else min(0.9, 0.5 + 0.03 * inst + rng.normal(0, 0.03))
         arcelik_share = 0.0 if inst == 0 else rng.uniform(0.3, 0.6)  # finansman maliyetinin Arçelik'in üstlendiği kısmı
@@ -101,8 +108,8 @@ for m_idx, month in enumerate(months):
 
         rows.append(dict(
             campaign_id=f"C{cid:04d}", campaign_name=name, start_date=start.date(), end_date=end.date(),
-            month=month, brand=brand, category=cat, channel=channel, mechanic=mechanic,
-            discount_pct=round(discount * 100, 1), instalments=inst, list_price=list_price,
+            month=month, cal_month=cal_month, brand=brand, category=cat, channel=channel, mechanic=mechanic,
+            tradein=int(mechanic == "Trade-in"), bundle=int(mechanic == "Bundle"), discount_pct=round(discount * 100, 1), instalments=inst, list_price=list_price,
             net_price=net_price, unit_cost=unit_cost, tradein_bonus=tradein_bonus, bundle_cost=bundle_cost,
             baseline_units=baseline_units, units=units, revenue=round(revenue),
             promo_cost=round(promo_cost), gross_margin=round(gross_margin),
