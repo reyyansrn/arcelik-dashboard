@@ -122,3 +122,34 @@ for m_idx, month in enumerate(months):
 df = pd.DataFrame(rows)
 df.to_csv("kampanyalar.csv", index=False)
 print(f"Hazır! {len(df)} kampanya 'kampanyalar.csv' dosyasına yazıldı.")
+
+# ---------------------------------------------------------------
+# 3) Faz 3: PLANLANAN kampanyalar (Ocak-Mart 2027). Sonuçları henüz yok;
+#    ajan bunları faz 2 modeliyle tahmin edip "para kaybeder mi?" sorusunu cevaplıyor.
+#    Ayrı bir tohum kullanıyoruz, böylece kampanyalar.csv aynen kalıyor.
+# ---------------------------------------------------------------
+prng = np.random.default_rng(2027)
+plan = []
+for i, month in enumerate(["2027-01"] * 7 + ["2027-02"] * 7 + ["2027-03"] * 6):
+    m_idx = len(months) + int(month[5:]) + 1          # Kasım 2024'ten bu yana kaçıncı ay
+    cat = prng.choice(list(categories)); brand = prng.choice(list(brands), p=[0.5, 0.35, 0.15])
+    channel = prng.choice(list(channels), p=[0.5, 0.3, 0.2])
+    mechanic = prng.choice(["Instalment", "Trade-in", "Bundle", "Discount"], p=[0.45, 0.2, 0.15, 0.2])
+    if mechanic == "Instalment":
+        discount = prng.choice([0, 0.02, 0.03, 0.05]); inst = int(prng.choice([6, 9, 12]))
+    elif mechanic == "Trade-in":
+        discount = prng.choice([0.03, 0.05]); inst = int(prng.choice([0, 3, 6]))
+    elif mechanic == "Bundle":
+        discount = prng.choice([0.05, 0.08]); inst = int(prng.choice([0, 3]))
+    else:
+        discount = prng.choice([0.05, 0.10, 0.12]); inst = int(prng.choice([0, 3]))
+    base_price, _ = categories[cat]
+    list_price = round(base_price * brands[brand][0] * (1 + MONTHLY_INFLATION) ** m_idx * prng.uniform(0.95, 1.05), -1)
+    name = f"{brand} {cat} – " + {"Instalment": f"{inst} interest-free instalments", "Trade-in": "Trade in your old one",
+                                  "Bundle": "Buy & get a gift", "Discount": f"{int(discount * 100)}% off"}[mechanic]
+    plan.append(dict(campaign_id=f"P{i + 1:03d}", campaign_name=name, planned_month=month, cal_month=int(month[5:]),
+                     brand=brand, category=cat, channel=channel, mechanic=mechanic,
+                     tradein=int(mechanic == "Trade-in"), bundle=int(mechanic == "Bundle"),
+                     discount_pct=round(discount * 100, 1), instalments=inst, list_price=list_price))
+pd.DataFrame(plan).to_csv("planli_kampanyalar.csv", index=False)
+print(f"Hazır! {len(plan)} planlanan kampanya 'planli_kampanyalar.csv' dosyasına yazıldı.")

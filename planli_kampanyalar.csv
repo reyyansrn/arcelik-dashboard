@@ -1,0 +1,21 @@
+campaign_id,campaign_name,planned_month,cal_month,brand,category,channel,mechanic,tradein,bundle,discount_pct,instalments,list_price
+P001,Arçelik Oven – Trade in your old one,2027-01,1,Arçelik,Oven,Dealer,Trade-in,1,0,3.0,6,27650.0
+P002,Arçelik Dishwasher – Trade in your old one,2027-01,1,Arçelik,Dishwasher,Retail chain,Trade-in,1,0,3.0,0,34350.0
+P003,Grundig Oven – 10% off,2027-01,1,Grundig,Oven,Dealer,Discount,0,0,10.0,3,26310.0
+P004,Arçelik Air conditioner – Buy & get a gift,2027-01,1,Arçelik,Air conditioner,Retail chain,Bundle,0,1,8.0,3,48250.0
+P005,Grundig TV – 12 interest-free instalments,2027-01,1,Grundig,TV,Retail chain,Instalment,0,0,0.0,12,43530.0
+P006,Grundig Refrigerator – Buy & get a gift,2027-01,1,Grundig,Refrigerator,Dealer,Bundle,0,1,5.0,0,61400.0
+P007,Grundig Washing machine – 6 interest-free instalments,2027-01,1,Grundig,Washing machine,Dealer,Instalment,0,0,0.0,6,38210.0
+P008,Arçelik Oven – 6 interest-free instalments,2027-02,2,Arçelik,Oven,Dealer,Instalment,0,0,5.0,6,28370.0
+P009,Beko Washing machine – Buy & get a gift,2027-02,2,Beko,Washing machine,Online,Bundle,0,1,5.0,3,35220.0
+P010,Grundig Dishwasher – Trade in your old one,2027-02,2,Grundig,Dishwasher,Dealer,Trade-in,1,0,5.0,0,35700.0
+P011,Beko Air conditioner – Buy & get a gift,2027-02,2,Beko,Air conditioner,Online,Bundle,0,1,5.0,3,42460.0
+P012,Grundig Refrigerator – 12 interest-free instalments,2027-02,2,Grundig,Refrigerator,Retail chain,Instalment,0,0,2.0,12,61860.0
+P013,Beko TV – Buy & get a gift,2027-02,2,Beko,TV,Retail chain,Bundle,0,1,5.0,0,37400.0
+P014,Arçelik Washing machine – Trade in your old one,2027-02,2,Arçelik,Washing machine,Retail chain,Trade-in,1,0,3.0,6,41010.0
+P015,Arçelik Oven – Buy & get a gift,2027-03,3,Arçelik,Oven,Dealer,Bundle,0,1,8.0,0,26970.0
+P016,Beko Oven – 10% off,2027-03,3,Beko,Oven,Dealer,Discount,0,0,10.0,0,24150.0
+P017,Beko TV – Buy & get a gift,2027-03,3,Beko,TV,Retail chain,Bundle,0,1,5.0,3,40500.0
+P018,Beko Washing machine – 10% off,2027-03,3,Beko,Washing machine,Retail chain,Discount,0,0,10.0,3,35980.0
+P019,Arçelik Refrigerator – 12 interest-free instalments,2027-03,3,Arçelik,Refrigerator,Dealer,Instalment,0,0,0.0,12,66730.0
+P020,Arçelik Washing machine – 12 interest-free instalments,2027-03,3,Arçelik,Washing machine,Retail chain,Instalment,0,0,2.0,12,39600.0

@@ -13,6 +13,30 @@ from model_egit import FEATURES, add_result_columns, fit_models, predict
 
 st.set_page_config(page_title="Türkiye Campaign & Instalment Optimiser", layout="wide")
 
+
+def secret(name, default=None):
+    # API anahtarı ve şifre SUNUCUDA durur: yerelde .streamlit/secrets.toml, Streamlit Cloud'da App settings > Secrets.
+    # GitHub'a ve tarayıcı koduna asla girmez.
+    try:
+        return st.secrets.get(name, default)
+    except Exception:
+        return default
+
+
+# Faz 3: basit giriş ekranı (API bütçesini korumak için). Şifre secrets içinde tanımlı değilse açık kalır.
+if secret("APP_PASSWORD") and not st.session_state.get("ok"):
+    st.title("Türkiye campaign & instalment optimiser")
+    with st.form("login"):
+        u = st.text_input("Username")
+        p = st.text_input("Password", type="password")
+        if st.form_submit_button("Log in"):
+            if u == secret("APP_USERNAME", "doga") and p == secret("APP_PASSWORD"):
+                st.session_state["ok"] = True
+                st.rerun()
+            else:
+                st.error("Wrong username or password.")
+    st.stop()
+
 # Kategori renkleri (her kategori hep aynı renkte kalsın)
 COLORS = {
     "Refrigerator": "#2a78d6", "Washing machine": "#eb6834", "Dishwasher": "#1baf7a",
@@ -99,9 +123,9 @@ def tl(x):  # 12345678 -> "₺12.3M"
 st.title("Türkiye campaign & instalment optimiser")
 st.caption(f"{len(f)} campaigns · {start_m} to {end_m} · dummy data, TCMB policy rates")
 
-tab1, tab2, tab3, tab4, tab6, tab7, tab8, tab5 = st.tabs(
+tab1, tab2, tab3, tab4, tab6, tab7, tab8, tab5, tab9 = st.tabs(
     ["1 · Overview", "2 · Instalments", "3 · Financing vs margin", "4 · Campaign list",
-     "5 · What-if", "6 · Segments", "7 · Model", "8 · Data & method"])
+     "5 · What-if", "6 · Segments", "7 · Model", "8 · Data & method", "9 · Ask the data (AI)"])
 
 # ---------------------------------------------------------------
 # SAYFA 1: Genel bakış
@@ -414,3 +438,63 @@ with tab5:
 **Data:** dummy campaigns, Nov 2024 – Oct 2026; policy rates from tcmb.gov.tr.
 """)
     st.download_button("Download filtered data (CSV)", f.to_csv(index=False), "campaigns_filtered.csv")
+
+
+# ---------------------------------------------------------------
+# SAYFA 9: AI ajanı (faz 3)
+# ---------------------------------------------------------------
+with tab9:
+    st.info("**How to read this:** ask a question in plain language. The assistant does not answer from memory: it calls "
+            "tools that read this dashboard's data and run the phase 2 models, and every answer ends with its source. "
+            "Open 'Where the numbers come from' under an answer to see each tool call. It works on all data, not on "
+            "the sidebar filters.")
+    key = secret("ANTHROPIC_API_KEY")
+    if not key:
+        st.warning("The AI assistant is off: no API key is set on the server (ANTHROPIC_API_KEY in Secrets).")
+    else:
+        import anthropic
+
+        import ajan
+
+        if "chat_msgs" not in st.session_state:
+            st.session_state["chat_msgs"], st.session_state["chat_view"] = [], []
+        examples = ["What margin after financing do we get with 9 instead of 6 instalments on refrigerators?",
+                    "Which campaign type worked best last quarter, and why?",
+                    "Which planned campaigns lose money at the current interest rate?"]
+        cols = st.columns(len(examples) + 1)
+        clicked = None
+        for c, q in zip(cols, examples):
+            if c.button(q, use_container_width=True):
+                clicked = q
+        if cols[-1].button("Clear chat", use_container_width=True):
+            st.session_state["chat_msgs"], st.session_state["chat_view"] = [], []
+        box = st.container(height=520)
+        for m in st.session_state["chat_view"]:
+            with box.chat_message(m["role"]):
+                st.markdown(m["text"])
+                if m.get("used"):
+                    with st.expander("Where the numbers come from"):
+                        for u in m["used"]:
+                            st.markdown(f"**{u['tool']}** · {u['source']}")
+                            st.caption(f"input: {u['input']}")
+        q = st.chat_input("Ask about campaigns, instalments, financing cost, planned campaigns…") or clicked
+        if q:
+            st.session_state["chat_view"].append({"role": "user", "text": q})
+            with box.chat_message("user"):
+                st.markdown(q)
+            with box.chat_message("assistant"):
+                with st.spinner("Looking at the data…"):
+                    try:
+                        client = anthropic.Anthropic(api_key=key)
+                        msgs = st.session_state["chat_msgs"] + [{"role": "user", "content": q}]
+                        text, used, msgs = ajan.ask(client, msgs, model=secret("ANTHROPIC_MODEL", "claude-sonnet-5-5"))
+                        st.session_state["chat_msgs"] = msgs
+                    except Exception as e:
+                        text, used = f"The assistant could not answer ({type(e).__name__}). Please try again.", []
+                st.markdown(text)
+                if used:
+                    with st.expander("Where the numbers come from"):
+                        for u in used:
+                            st.markdown(f"**{u['tool']}** · {u['source']}")
+                            st.caption(f"input: {u['input']}")
+            st.session_state["chat_view"].append({"role": "assistant", "text": text, "used": used})
